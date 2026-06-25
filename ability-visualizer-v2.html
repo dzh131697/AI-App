@@ -1,0 +1,945 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Skill Tracker - 个人能力记录与可视化</title>
+  <!-- Apache ECharts（CDN） -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #111827;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --primary: #2563eb;
+      --primary2: #7c3aed;
+      --shadow: 0 10px 24px rgba(0,0,0,.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background: radial-gradient(1200px 600px at 10% -10%, #102a44 10%, var(--bg) 60%);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    .app {
+      width: min(1480px, 96vw);
+      margin: 0 auto;
+      padding: 16px 0 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--primary), var(--primary2));
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: linear-gradient(180deg, #1f2937, #111827);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform .05s ease, border-color .15s ease, box-shadow .15s ease;
+      box-shadow: var(--shadow);
+    }
+
+    button:hover {
+      border-color: #334155;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    .primary {
+      background: linear-gradient(180deg, #2563eb, #1d4ed8);
+      border-color: #2563eb;
+    }
+
+    .ghost {
+      background: transparent;
+      border-color: transparent;
+      box-shadow: none;
+      color: var(--muted);
+    }
+
+    .danger {
+      border-color: #7f1d1d;
+      color: #fecaca;
+      background: linear-gradient(180deg, #450a0a, #1c1917);
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: 260px 1fr 360px;
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    @media (max-width: 1100px) {
+      .board {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 12px;
+    }
+
+    .section-title {
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .skill-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 68vh;
+      overflow: auto;
+    }
+
+    .skill-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: background .12s ease, border-color .12s ease;
+    }
+
+    .skill-item:hover {
+      background: #0f172a;
+      border-color: #1f2937;
+    }
+
+    .skill-item.active {
+      background: #0f172a;
+      border-color: #334155;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 4px;
+      flex: 0 0 auto;
+    }
+
+    .skill-name {
+      flex: 1 1 auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .skill-value {
+      font-weight: 700;
+      min-width: 36px;
+      text-align: right;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .tab {
+      padding: 8px 10px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      color: var(--muted);
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .tab.active {
+      color: white;
+      border-color: #334155;
+      background: linear-gradient(180deg, #111827, #0b1220);
+    }
+
+    .chart-wrap {
+      height: min(520px, 70vw);
+      min-height: 300px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: #0b1220;
+    }
+
+    #chart {
+      width: 100%;
+      height: 100%;
+    }
+
+    .editor {
+      display: grid;
+      gap: 10px;
+    }
+
+    .row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .row.wrap {
+      flex-wrap: wrap;
+    }
+
+    input[type="text"], textarea {
+      width: 100%;
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+
+    input[type="text"]:focus, textarea:focus {
+      border-color: #334155;
+      box-shadow: 0 0 0 4px rgba(37,99,235,.15);
+    }
+
+    textarea {
+      min-height: 96px;
+      resize: vertical;
+    }
+
+    input[type="color"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 36px;
+      height: 36px;
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    input[type="color"]::-webkit-color-swatch {
+      border: 1px solid #334155;
+      border-radius: 10px;
+    }
+
+    .score {
+      font-weight: 800;
+      font-size: 18px;
+      min-width: 48px;
+      text-align: center;
+    }
+
+    .range {
+      flex: 1;
+      accent-color: #60a5fa;
+    }
+
+    .stack {
+      display: grid;
+      gap: 6px;
+    }
+
+    .list {
+      display: grid;
+      gap: 6px;
+    }
+
+    .list-item {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .list-item input {
+      flex: 1 1 auto;
+    }
+
+    .history {
+      max-height: 160px;
+      overflow: auto;
+      display: grid;
+      gap: 6px;
+      border: 1px dashed #334155;
+      padding: 8px;
+      border-radius: 12px;
+    }
+
+    .history-item {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .empty {
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      border: 1px dashed #334155;
+      border-radius: 14px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+      border: 0;
+    }
+
+    .footer {
+      color: var(--muted);
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">S</div>
+        <div>
+          <h1>Skill Tracker</h1>
+          <div class="sub">个人能力记录与可视化（单文件运行，数据保存在浏览器）</div>
+        </div>
+      </div>
+      <div class="controls">
+        <button id="addSkillBtn" class="primary">添加 Skill</button>
+        <button id="exportBtn">导出 JSON</button>
+        <button id="importBtn">导入 JSON</button>
+        <input id="fileInput" class="sr-only" type="file" accept=".json" />
+      </div>
+    </header>
+
+    <section class="board">
+      <!-- 左侧：技能列表 -->
+      <aside class="card">
+        <div class="section-title">技能列表</div>
+        <div class="muted" style="margin-bottom:8px;">点击选中后，可在右侧编辑详情</div>
+        <div id="skillList" class="skill-list"></div>
+      </aside>
+
+      <!-- 中间：图表区 -->
+      <main class="card">
+        <div class="tabs" role="tablist" aria-label="图表切换">
+          <button class="tab active" id="tabBar" role="tab" aria-selected="true">柱状图</button>
+          <button class="tab" id="tabRadar" role="tab" aria-selected="false">雷达图</button>
+        </div>
+        <div class="chart-wrap">
+          <div id="chart" role="img" aria-label="技能图表"></div>
+        </div>
+      </main>
+
+      <!-- 右侧：编辑面板 -->
+      <aside class="card editor" id="editorPanel">
+        <div class="section-title">技能详情编辑</div>
+        <div id="editorContent">
+          <div class="empty">请先在左侧选择一个技能，或点击“添加 Skill”。</div>
+        </div>
+      </aside>
+    </section>
+
+    <div class="footer">提示：数据存储在 localStorage（key: skill_tracker_data）；导入导出使用标准 JSON。</div>
+  </div>
+
+  <script>
+    // ============ 常量 ============
+    const STORAGE_KEY = 'skill_tracker_data';
+    const MAX_VALUE = 100;
+
+    // ============ 工具函数 ============
+    const uid = () => Math.random().toString(16).slice(2, 10) + Date.now().toString(16);
+
+    function randomColor() {
+      const palette = ['#5470C6', '#91CC75', '#EE6666', '#73C0DE', '#FAC858', '#3BA272', '#FC8452', '#9A60B4'];
+      return palette[Math.floor(Math.random() * palette.length)];
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (ch) => ({
+        '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+      }[ch]));
+    }
+
+    function clampValue(n) {
+      return Math.max(0, Math.min(MAX_VALUE, Number.isFinite(n) ? n : 0));
+    }
+
+    function formatTime(ts) {
+      const d = new Date(ts);
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    // ============ 示例数据 ============
+    function demoSkills() {
+      return [
+        {
+          id: uid(),
+          name: 'Java',
+          value: 80,
+          strengths: ['并发', 'Spring'],
+          improvements: ['JVM优化'],
+          color: '#5470C6',
+          history: []
+        },
+        {
+          id: uid(),
+          name: 'System Design',
+          value: 60,
+          strengths: ['架构理解'],
+          improvements: ['高并发经验'],
+          color: '#91CC75',
+          history: []
+        },
+        {
+          id: uid(),
+          name: 'Frontend',
+          value: 70,
+          strengths: ['HTML/CSS'],
+          improvements: ['React深入'],
+          color: '#EE6666',
+          history: []
+        }
+      ];
+    }
+
+    // ============ 状态 ============
+    let skills = [];
+    let selectedId = null;
+    let chartType = 'bar'; // 'bar' | 'radar'
+    let chart = null;
+
+    // ============ DOM ============
+    const skillListEl = document.getElementById('skillList');
+    const editorContentEl = document.getElementById('editorContent');
+    const addSkillBtn = document.getElementById('addSkillBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const importBtn = document.getElementById('importBtn');
+    const fileInput = document.getElementById('fileInput');
+    const tabBar = document.getElementById('tabBar');
+    const tabRadar = document.getElementById('tabRadar');
+    const chartDom = document.getElementById('chart');
+
+    // ============ 持久化 ============
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          // 兼容 version 包装
+          const arr = Array.isArray(parsed) ? parsed : parsed?.data?.skills;
+          if (Array.isArray(arr)) {
+            skills = arr.map(s => ({
+              id: s.id || uid(),
+              name: String(s.name || '未命名'),
+              value: clampValue(s.value ?? 0),
+              strengths: Array.isArray(s.strengths) ? s.strengths.map(String) : [],
+              improvements: Array.isArray(s.improvements) ? s.improvements.map(String) : [],
+              color: s.color || randomColor(),
+              history: Array.isArray(s.history) ? s.history : []
+            }));
+            return;
+          }
+        }
+      } catch {}
+      skills = demoSkills();
+    }
+
+    function save() {
+      const payload = {
+        version: 1,
+        data: { skills }
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    }
+
+    // ============ 导入导出 ============
+    function exportJSON() {
+      const payload = {
+        version: 1,
+        data: { skills }
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'skill_tracker_data.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function importJSON(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const raw = JSON.parse(String(reader.result));
+          const arr = Array.isArray(raw) ? raw : raw?.data?.skills;
+          if (!Array.isArray(arr)) throw new Error('JSON 结构不合法，应包含 data.skills 数组');
+          skills = arr.map(s => ({
+            id: s.id || uid(),
+            name: String(s.name || '未命名'),
+            value: clampValue(s.value ?? 0),
+            strengths: Array.isArray(s.strengths) ? s.strengths.map(String) : [],
+            improvements: Array.isArray(s.improvements) ? s.improvements.map(String) : [],
+            color: s.color || randomColor(),
+            history: Array.isArray(s.history) ? s.history : []
+          }));
+          selectedId = skills[0]?.id ?? null;
+          save();
+          renderAll();
+        } catch (e) {
+          alert('导入失败：' + e.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ============ 列表渲染 ============
+    function renderList() {
+      skillListEl.innerHTML = '';
+      if (!skills.length) {
+        skillListEl.innerHTML = '<div class="empty">暂无技能，点击“添加 Skill”。</div>';
+        return;
+      }
+
+      skills.forEach(s => {
+        const el = document.createElement('div');
+        el.className = 'skill-item' + (s.id === selectedId ? ' active' : '');
+        el.innerHTML = `
+          <div class="dot" style="background:${s.color}"></div>
+          <div class="skill-name">${escapeHtml(s.name)}</div>
+          <div class="skill-value">${s.value}</div>
+        `;
+        el.addEventListener('click', () => {
+          selectedId = s.id;
+          renderAll();
+        });
+        skillListEl.appendChild(el);
+      });
+    }
+
+    // ============ 编辑面板 ============
+    function renderEditor() {
+      const s = skills.find(x => x.id === selectedId);
+      if (!s) {
+        editorContentEl.innerHTML = '<div class="empty">请先在左侧选择一个技能，或点击“添加 Skill”。</div>';
+        return;
+      }
+
+      editorContentEl.innerHTML = `
+        <div class="row wrap">
+          <input type="color" id="edColor" value="${s.color}" />
+          <input type="text" id="edName" value="${escapeHtml(s.name)}" placeholder="技能名称" />
+          <button class="danger" id="delBtn">删除</button>
+        </div>
+
+        <div class="row">
+          <button id="minusBtn">-</button>
+          <input class="range" type="range" min="0" max="${MAX_VALUE}" step="1" id="edRange" value="${s.value}" />
+          <div class="score" id="scoreVal">${s.value}</div>
+          <button id="plusBtn">+</button>
+        </div>
+
+        <div class="stack">
+          <div class="section-title">strengths（优势）</div>
+          <div class="list" id="strengthsList"></div>
+          <div><button id="addStrength">+ 添加优势</button></div>
+        </div>
+
+        <div class="stack">
+          <div class="section-title">improvements（改进点）</div>
+          <div class="list" id="improvementsList"></div>
+          <div><button id="addImprovement">+ 添加改进点</button></div>
+        </div>
+
+        <div class="stack">
+          <div class="section-title">成长记录（history）</div>
+          <div class="history" id="historyList"></div>
+        </div>
+      `;
+
+      // 基本信息绑定
+      const edName = document.getElementById('edName');
+      const edColor = document.getElementById('edColor');
+      const edRange = document.getElementById('edRange');
+      const scoreVal = document.getElementById('scoreVal');
+
+      edName.addEventListener('input', () => {
+        s.name = edName.value;
+        save();
+        renderList();
+        renderChart();
+      });
+
+      edColor.addEventListener('input', () => {
+        s.color = edColor.value;
+        save();
+        renderList();
+        renderChart();
+      });
+
+      // 数值变化：同步 history
+      function applyValueDelta(nextValue, reason) {
+        const next = clampValue(nextValue);
+        const delta = next - s.value;
+        if (delta === 0) return;
+        s.value = next;
+        s.history.unshift({
+          time: Date.now(),
+          delta,
+          reason: reason || ''
+        });
+        save();
+        scoreVal.textContent = s.value;
+        renderList();
+        renderChart();
+        renderHistory();
+      }
+
+      edRange.addEventListener('input', () => {
+        applyValueDelta(Number(edRange.value), '手动滑块调整');
+      });
+
+      document.getElementById('minusBtn').addEventListener('click', () => {
+        applyValueDelta(s.value - 1, '手动 -1');
+      });
+
+      document.getElementById('plusBtn').addEventListener('click', () => {
+        applyValueDelta(s.value + 1, '手动 +1');
+      });
+
+      document.getElementById('delBtn').addEventListener('click', () => {
+        const idx = skills.findIndex(x => x.id === s.id);
+        if (idx >= 0) skills.splice(idx, 1);
+        selectedId = skills[0]?.id ?? null;
+        save();
+        renderAll();
+      });
+
+      // strengths / improvements
+      renderStringList('strengthsList', s.strengths, (arr) => {
+        s.strengths = arr;
+        save();
+        renderChart();
+      });
+
+      renderStringList('improvementsList', s.improvements, (arr) => {
+        s.improvements = arr;
+        save();
+        renderChart();
+      });
+
+      document.getElementById('addStrength').addEventListener('click', () => {
+        s.strengths.push('');
+        save();
+        renderEditor();
+      });
+
+      document.getElementById('addImprovement').addEventListener('click', () => {
+        s.improvements.push('');
+        save();
+        renderEditor();
+      });
+
+      renderHistory();
+    }
+
+    function renderStringList(containerId, arr, onChange) {
+      const container = document.getElementById(containerId);
+      container.innerHTML = '';
+
+      arr.forEach((val, idx) => {
+        const row = document.createElement('div');
+        row.className = 'list-item';
+        row.innerHTML = `
+          <input type="text" value="${escapeHtml(val)}" placeholder="输入内容" />
+          <button data-idx="${idx}" data-action="remove">移除</button>
+        `;
+
+        const input = row.querySelector('input');
+        input.addEventListener('input', () => {
+          arr[idx] = input.value;
+          onChange(arr);
+        });
+
+        row.querySelector('button').addEventListener('click', () => {
+          arr.splice(idx, 1);
+          onChange(arr);
+          renderEditor();
+        });
+
+        container.appendChild(row);
+      });
+    }
+
+    function renderHistory() {
+      const s = skills.find(x => x.id === selectedId);
+      const el = document.getElementById('historyList');
+      if (!s || !el) return;
+
+      if (!s.history.length) {
+        el.innerHTML = '<div class="muted">暂无记录</div>';
+        return;
+      }
+
+      el.innerHTML = s.history.slice(0, 50).map(h => {
+        const sign = h.delta > 0 ? `+${h.delta}` : `${h.delta}`;
+        return `<div class="history-item">${formatTime(h.time)}｜${sign}｜${escapeHtml(h.reason || '无备注')}</div>`;
+      }).join('');
+    }
+
+    // ============ 图表 ============
+    function renderChart() {
+      if (!chart) {
+        chart = echarts.init(chartDom, null, { renderer: 'canvas' });
+        window.addEventListener('resize', () => chart && chart.resize());
+      }
+
+      if (!skills.length) {
+        chart.clear();
+        chart.setOption({
+          title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#94a3b8' } }
+        });
+        return;
+      }
+
+      if (chartType === 'bar') {
+        chart.setOption({
+          tooltip: {
+            trigger: 'axis',
+            confine: true,
+            backgroundColor: 'rgba(17,24,39,0.95)',
+            borderColor: '#334155',
+            textStyle: { color: '#e5e7eb' },
+            formatter: tooltipFormatter
+          },
+          grid: { left: 24, right: 16, top: 24, bottom: 28, containLabel: true },
+          xAxis: {
+            type: 'category',
+            data: skills.map(s => s.name),
+            axisLabel: { color: '#9ca3af' }
+          },
+          yAxis: {
+            type: 'value',
+            max: MAX_VALUE,
+            splitLine: { lineStyle: { color: '#1f2937' } },
+            axisLabel: { color: '#9ca3af' }
+          },
+          series: [
+            {
+              type: 'bar',
+              data: skills.map(s => ({
+                value: s.value,
+                itemStyle: { color: s.color }
+              })),
+              barMaxWidth: 48
+            }
+          ]
+        }, true);
+      } else {
+        chart.setOption({
+          tooltip: {
+            trigger: 'item',
+            confine: true,
+            backgroundColor: 'rgba(17,24,39,0.95)',
+            borderColor: '#334155',
+            textStyle: { color: '#e5e7eb' },
+            formatter: tooltipFormatter
+          },
+          radar: {
+            indicator: skills.map(s => ({ name: s.name, max: MAX_VALUE })),
+            shape: 'circle',
+            splitNumber: 5,
+            axisName: { color: '#cbd5e1' },
+            splitLine: { lineStyle: { color: '#1f2937' } },
+            splitArea: { areaStyle: { color: ['rgba(17,24,39,0.5)', 'rgba(17,24,39,0.2)'] } }
+          },
+          series: [
+            {
+              type: 'radar',
+              data: [
+                {
+                  value: skills.map(s => s.value),
+                  areaStyle: { color: 'rgba(99,102,241,0.25)' },
+                  lineStyle: { color: '#818cf8' },
+                  itemStyle: {
+                    color: (p) => skills[p.dataIndex]?.color || '#818cf8'
+                  }
+                }
+              ]
+            }
+          ]
+        }, true);
+      }
+    }
+
+    // ============ Tooltip formatter（重点） ============
+    // 鼠标悬浮显示：名称、当前值、strengths、improvements
+    function tooltipFormatter(params) {
+      let idx = 0;
+      if (Array.isArray(params)) {
+        idx = params[0]?.dataIndex ?? 0;
+      } else {
+        idx = params?.dataIndex ?? 0;
+      }
+
+      const s = skills[idx];
+      if (!s) return '';
+
+      const listToHtml = (arr) => {
+        if (!arr || !arr.length) return '<div style="color:#94a3b8;">暂无</div>';
+        return '<ul style="margin:6px 0 0 16px; padding:0;">' + arr.map(i => `<li>${escapeHtml(i)}</li>`).join('') + '</ul>';
+      };
+
+      return `
+        <div style="min-width:220px; max-width:380px;">
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+            <span style="display:inline-block; width:10px; height:10px; border-radius:3px; background:${s.color};"></span>
+            <strong>${escapeHtml(s.name)}</strong>
+            <span style="margin-left:auto; font-weight:800;">${s.value}</span>
+          </div>
+
+          <div style="margin-top:6px; padding-top:8px; border-top:1px dashed #334155;">
+            <div style="color:#93c5fd; font-size:12px;">优势（strengths）</div>
+            ${listToHtml(s.strengths)}
+          </div>
+
+          <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #334155;">
+            <div style="color:#fca5a5; font-size:12px;">改进点（improvements）</div>
+            ${listToHtml(s.improvements)}
+          </div>
+        </div>
+      `;
+    }
+
+    // ============ Tab 切换 ============
+    function switchTab(type) {
+      chartType = type;
+      tabBar.classList.toggle('active', type === 'bar');
+      tabRadar.classList.toggle('active', type === 'radar');
+      tabBar.setAttribute('aria-selected', type === 'bar');
+      tabRadar.setAttribute('aria-selected', type === 'radar');
+      renderChart();
+    }
+
+    // ============ 事件绑定 ============
+    function bindEvents() {
+      addSkillBtn.addEventListener('click', () => {
+        const s = {
+          id: uid(),
+          name: '新 Skill',
+          value: 40,
+          strengths: [],
+          improvements: [],
+          color: randomColor(),
+          history: []
+        };
+        skills.unshift(s);
+        selectedId = s.id;
+        save();
+        renderAll();
+      });
+
+      exportBtn.addEventListener('click', exportJSON);
+      importBtn.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) importJSON(file);
+        fileInput.value = '';
+      });
+
+      tabBar.addEventListener('click', () => switchTab('bar'));
+      tabRadar.addEventListener('click', () => switchTab('radar'));
+    }
+
+    // ============ 渲染总线 ============
+    function renderAll() {
+      renderList();
+      renderEditor();
+      renderChart();
+    }
+
+    // ============ 初始化 ============
+    function init() {
+      load();
+      if (!selectedId) {
+        selectedId = skills[0]?.id ?? null;
+      }
+      renderAll();
+      bindEvents();
+    }
+
+    init();
+  </script>
+</body>
+</html>
+

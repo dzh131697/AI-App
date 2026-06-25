@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>个人能力记录与可视化工具</title>
+  <!-- Apache ECharts 用于绘制雷达图与柱状图 -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #2563eb;
+      --accent-2: #7c3aed;
+      --shadow: 0 10px 25px rgba(0, 0, 0, .35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(1200px 600px at 20% -10%, #102a44 10%, var(--bg) 60%);
+      color: var(--text);
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+      min-height: 100vh;
+    }
+
+    .container {
+      width: min(1280px, 94vw);
+      margin: 0 auto;
+      padding: 24px 0 32px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      box-shadow: var(--shadow);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: .2px;
+    }
+
+    .sub {
+      color: var(--muted);
+      font-size: 12px;
+      margin-top: 2px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    button {
+      background: linear-gradient(180deg, #1f2937, #111827);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: transform .05s ease, box-shadow .15s ease, border-color .15s ease;
+      box-shadow: var(--shadow);
+    }
+
+    button:hover {
+      border-color: #334155;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    .primary {
+      background: linear-gradient(180deg, #2563eb, #1d4ed8);
+      border-color: #2563eb;
+    }
+
+    .subtle {
+      background: linear-gradient(180deg, #111827, #0b1220);
+      border-color: #111827;
+      color: #cbd5e1;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .tab {
+      padding: 8px 12px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      color: var(--muted);
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .tab.active {
+      color: white;
+      border-color: #334155;
+      background: linear-gradient(180deg, #111827, #0b1220);
+    }
+
+    .panel {
+      padding: 16px;
+    }
+
+    .chart-wrap {
+      height: min(520px, 68vw);
+      min-height: 320px;
+    }
+
+    #chart {
+      width: 100%;
+      height: 100%;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+
+    .col-12 {
+      grid-column: span 12;
+    }
+
+    @media (min-width: 900px) {
+      .col-8 {
+        grid-column: span 8;
+      }
+      .col-4 {
+        grid-column: span 4;
+      }
+    }
+
+    .abilities-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .count {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .ability-list {
+      display: grid;
+      gap: 12px;
+    }
+
+    .ability-item {
+      display: grid;
+      grid-template-columns: 120px 1fr auto;
+      gap: 10px;
+      align-items: start;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: linear-gradient(180deg, #0f172a, #111827);
+    }
+
+    .left-col {
+      display: grid;
+      gap: 8px;
+    }
+
+    .color-swatch {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid #1f2937;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.06);
+    }
+
+    input[type="text"],
+    textarea {
+      width: 100%;
+      background: #0b1220;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color .15s ease, box-shadow .15s ease;
+    }
+
+    input[type="text"]:focus,
+    textarea:focus {
+      border-color: #334155;
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, .15);
+    }
+
+    textarea {
+      min-height: 84px;
+      resize: vertical;
+    }
+
+    input[type="color"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 36px;
+      height: 36px;
+      border: none;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    input[type="color"]::-webkit-color-swatch-wrapper {
+      padding: 0;
+    }
+
+    input[type="color"]::-webkit-color-swatch {
+      border: 1px solid #334155;
+      border-radius: 10px;
+    }
+
+    .score-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .score {
+      min-width: 42px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    .range {
+      flex: 1;
+      accent-color: #60a5fa;
+    }
+
+    .fields {
+      display: grid;
+      gap: 10px;
+    }
+
+    .label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .actions {
+      display: grid;
+      gap: 8px;
+      align-self: start;
+      justify-self: end;
+    }
+
+    .danger {
+      border-color: #7f1d1d;
+      color: #fecaca;
+      background: linear-gradient(180deg, #450a0a, #1c1917);
+    }
+
+    .helper {
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .empty {
+      padding: 24px;
+      border: 1px dashed #334155;
+      border-radius: 14px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0,0,0,0);
+      border: 0;
+    }
+
+    .footer {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="title">
+        <div class="logo">能</div>
+        <div>
+          <h1>个人能力记录与可视化</h1>
+          <div class="sub">本地运行，数据保存在浏览器中；支持 JSON 导入/导出</div>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button id="addBtn" class="primary">添加新能力</button>
+        <button id="exportBtn" class="subtle">导出数据(.json)</button>
+        <button id="importBtn" class="subtle">导入数据(.json)</button>
+        <input id="fileInput" class="sr-only" type="file" accept=".json" />
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="panel">
+        <div class="tabs" role="tablist" aria-label="图表切换">
+          <button class="tab active" id="tab-bar" role="tab" aria-selected="true">柱状图</button>
+          <button class="tab" id="tab-radar" role="tab" aria-selected="false">雷达图</button>
+        </div>
+
+        <div class="chart-wrap card">
+          <div id="chart" role="img" aria-label="能力可视化图表"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="grid">
+      <div class="col-12">
+        <div class="abilities-header">
+          <div>
+            <div style="font-weight:700;">能力清单</div>
+            <div class="count" id="count"></div>
+          </div>
+          <div class="helper">编辑后会自动保存，并实时刷新图表。Tooltip 将显示“可改进”和“不足”。</div>
+        </div>
+
+        <div class="ability-list" id="abilityList"></div>
+      </div>
+    </section>
+
+    <div class="footer">提示：双击本 HTML 文件即可离线使用。若使用 CDN 资源，首次需要网络加载。</div>
+  </div>
+
+  <script>
+    // ============ 常量与工具 ============
+    const STORAGE_KEY = 'ability-visualizer-data';
+    const MAX_SCORE = 100;
+
+    // 随机 ID
+    function uid() {
+      return Math.random().toString(16).slice(2, 10) + Date.now().toString(16);
+    }
+
+    // 默认演示数据
+    function demoData() {
+      return [
+        {
+          id: uid(),
+          name: '沟通表达',
+          score: 76,
+          color: '#22c55e',
+          improvement: '提升结构化表达与电梯演讲能力；练习在 30 秒内把结论讲清楚。',
+          weakness: '在高压场景下容易语速过快，导致对方抓不到重点。'
+        },
+        {
+          id: uid(),
+          name: '系统设计',
+          score: 83,
+          color: '#60a5fa',
+          improvement: '多练习容量估算与边界条件推演；整理常见设计模式清单。',
+          weakness: '对非功能性需求的权衡讨论还不够熟练。'
+        },
+        {
+          id: uid(),
+          name: '代码质量',
+          score: 88,
+          color: '#f59e0b',
+          improvement: '将“可测试性”写进 Definition of Done，补充关键路径单测。',
+          weakness: '偶尔为了赶进度，会在边界条件处理上留坑。'
+        },
+        {
+          id: uid(),
+          name: '学习成长',
+          score: 70,
+          color: '#a78bfa',
+          improvement: '建立主题式学习路径（如每周一个专题）并做输出沉淀。',
+          weakness: '资料收藏多但复盘不够，导致知识转化率不高。'
+        }
+      ];
+    }
+
+    // ============ 状态 ============
+    let abilities = [];
+    let chartInstance = null;
+    let currentChartType = 'bar'; // 'bar' | 'radar'
+
+    // DOM
+    const addBtn = document.getElementById('addBtn');
+    const exportBtn = document.getElementById('exportBtn');
+    const importBtn = document.getElementById('importBtn');
+    const fileInput = document.getElementById('fileInput');
+    const abilityList = document.getElementById('abilityList');
+    const countEl = document.getElementById('count');
+    const tabBar = document.getElementById('tab-bar');
+    const tabRadar = document.getElementById('tab-radar');
+    const chartDom = document.getElementById('chart');
+
+    // ============ 持久化 ============
+    function load() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          abilities = JSON.parse(raw);
+        } else {
+          abilities = demoData();
+        }
+      } catch {
+        abilities = demoData();
+      }
+    }
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(abilities));
+    }
+
+    // ============ 导入导出 ============
+    function exportJSON() {
+      const blob = new Blob([JSON.stringify(abilities, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'ability-data.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function importJSON(file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result));
+          if (!Array.isArray(data)) throw new Error('JSON 根节点应为数组');
+          abilities = data.map(item => ({
+            id: item.id || uid(),
+            name: String(item.name || '未命名能力'),
+            score: Math.max(0, Math.min(MAX_SCORE, Number(item.score || 0))),
+            color: item.color || '#60a5fa',
+            improvement: String(item.improvement || ''),
+            weakness: String(item.weakness || '')
+          }));
+          save();
+          renderList();
+          renderChart();
+        } catch (e) {
+          alert('导入失败：' + e.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // ============ 列表渲染 ============
+    function renderList() {
+      abilityList.innerHTML = '';
+      countEl.textContent = `共 ${abilities.length} 项能力`;
+
+      if (!abilities.length) {
+        abilityList.innerHTML = '<div class="empty">暂无能力记录，点击“添加新能力”开始。</div>';
+        return;
+      }
+
+      abilities.forEach(item => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'ability-item';
+
+        // 左栏：颜色与名称
+        const left = document.createElement('div');
+        left.className = 'left-col';
+        left.innerHTML = `
+          <input type="color" value="${item.color}" data-id="${item.id}" data-field="color" />
+          <input type="text" value="${escapeHtml(item.name)}" placeholder="能力名称" data-id="${item.id}" data-field="name" />
+        `;
+
+        // 中栏：分值 + 文本
+        const mid = document.createElement('div');
+        mid.className = 'fields';
+        mid.innerHTML = `
+          <div>
+            <div class="score-row">
+              <button data-id="${item.id}" data-action="minus">-</button>
+              <input class="range" type="range" min="0" max="${MAX_SCORE}" step="1" value="${item.score}" data-id="${item.id}" data-field="score" />
+              <div class="score" data-score-for="${item.id}">${item.score}</div>
+              <button data-id="${item.id}" data-action="plus">+</button>
+            </div>
+          </div>
+          <div>
+            <div class="label">目前可改进的地方</div>
+            <textarea placeholder="写下可改进的点..." data-id="${item.id}" data-field="improvement">${escapeHtml(item.improvement)}</textarea>
+          </div>
+          <div>
+            <div class="label">做得不好的地方</div>
+            <textarea placeholder="写下不足与改进计划..." data-id="${item.id}" data-field="weakness">${escapeHtml(item.weakness)}</textarea>
+          </div>
+        `;
+
+        // 右栏：操作
+        const right = document.createElement('div');
+        right.className = 'actions';
+        right.innerHTML = `
+          <button class="subtle" data-id="${item.id}" data-action="duplicate">复制</button>
+          <button class="danger" data-id="${item.id}" data-action="delete">删除</button>
+        `;
+
+        wrapper.appendChild(left);
+        wrapper.appendChild(mid);
+        wrapper.appendChild(right);
+        abilityList.appendChild(wrapper);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (ch) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[ch]));
+    }
+
+    // ============ 事件绑定 ============
+    function bindEvents() {
+      addBtn.addEventListener('click', () => {
+        abilities.unshift({
+          id: uid(),
+          name: '新能力',
+          score: 50,
+          color: randomColor(),
+          improvement: '',
+          weakness: ''
+        });
+        save();
+        renderList();
+        renderChart();
+      });
+
+      exportBtn.addEventListener('click', exportJSON);
+      importBtn.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) importJSON(file);
+        fileInput.value = '';
+      });
+
+      tabBar.addEventListener('click', () => switchTab('bar'));
+      tabRadar.addEventListener('click', () => switchTab('radar'));
+
+      abilityList.addEventListener('input', (e) => {
+        const el = e.target;
+        const id = el.dataset.id;
+        if (!id) return;
+        const item = abilities.find(a => a.id === id);
+        if (!item) return;
+
+        const field = el.dataset.field;
+        if (field === 'name' || field === 'improvement' || field === 'weakness') {
+          item[field] = el.value;
+        } else if (field === 'color') {
+          item.color = el.value;
+        } else if (field === 'score') {
+          item.score = Number(el.value);
+          const label = document.querySelector(`[data-score-for="${id}"]`);
+          if (label) label.textContent = item.score;
+        }
+        save();
+        renderChart();
+      });
+
+      abilityList.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const id = btn.dataset.id;
+        const action = btn.dataset.action;
+        const idx = abilities.findIndex(a => a.id === id);
+        if (idx < 0) return;
+
+        if (action === 'plus') {
+          abilities[idx].score = Math.min(MAX_SCORE, abilities[idx].score + 1);
+        } else if (action === 'minus') {
+          abilities[idx].score = Math.max(0, abilities[idx].score - 1);
+        } else if (action === 'duplicate') {
+          const clone = { ...abilities[idx], id: uid(), name: abilities[idx].name + '（副本）' };
+          abilities.splice(idx + 1, 0, clone);
+        } else if (action === 'delete') {
+          abilities.splice(idx, 1);
+        }
+
+        save();
+        renderList();
+        renderChart();
+      });
+    }
+
+    // ============ 图表渲染（重点） ============
+    function renderChart() {
+      // 初始化或复用 ECharts 实例
+      if (!chartInstance) {
+        chartInstance = echarts.init(chartDom, null, { renderer: 'canvas' });
+        window.addEventListener('resize', () => chartInstance && chartInstance.resize());
+      }
+
+      // 空态处理
+      if (!abilities.length) {
+        chartInstance.clear();
+        chartInstance.setOption({
+          title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#94a3b8' } }
+        });
+        return;
+      }
+
+      // 统一配置
+      const commonTooltip = {
+        trigger: currentChartType === 'bar' ? 'axis' : 'item',
+        confine: true,
+        backgroundColor: 'rgba(17,24,39,0.95)',
+        borderColor: '#334155',
+        textStyle: { color: '#e5e7eb' },
+        formatter: (params) => tooltipFormatter(params)
+      };
+
+      if (currentChartType === 'bar') {
+        const option = {
+          tooltip: commonTooltip,
+          grid: { left: 24, right: 16, top: 24, bottom: 24, containLabel: true },
+          xAxis: {
+            type: 'category',
+            data: abilities.map(a => a.name),
+            axisLabel: { color: '#9ca3af' }
+          },
+          yAxis: {
+            type: 'value',
+            max: MAX_SCORE,
+            splitLine: { lineStyle: { color: '#1f2937' } },
+            axisLabel: { color: '#9ca3af' }
+          },
+          series: [
+            {
+              type: 'bar',
+              data: abilities.map(a => ({
+                value: a.score,
+                itemStyle: { color: a.color }
+              })),
+              barMaxWidth: 48,
+              emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.4)' } }
+            }
+          ]
+        };
+        chartInstance.setOption(option, true);
+      } else {
+        // 雷达图
+        const indicator = abilities.map(a => ({ name: a.name, max: MAX_SCORE }));
+        const option = {
+          tooltip: commonTooltip,
+          radar: {
+            indicator,
+            shape: 'circle',
+            splitNumber: 5,
+            axisName: { color: '#cbd5e1' },
+            splitLine: { lineStyle: { color: '#1f2937' } },
+            splitArea: { areaStyle: { color: ['rgba(17,24,39,0.5)', 'rgba(17,24,39,0.2)'] } }
+          },
+          series: [
+            {
+              type: 'radar',
+              data: [
+                {
+                  value: abilities.map(a => a.score),
+                  areaStyle: { color: 'rgba(99,102,241,0.25)' },
+                  lineStyle: { color: '#818cf8' },
+                  itemStyle: {
+                    color: (params) => {
+                      // 让每个顶点颜色与能力自定义颜色同步
+                      return abilities[params.dataIndex]?.color || '#818cf8';
+                    }
+                  }
+                }
+              ]
+            }
+          ]
+        };
+        chartInstance.setOption(option, true);
+      }
+    }
+
+    // ============ Tooltip 格式化（重点） ============
+    // 当鼠标悬浮在柱状图柱子或雷达图顶点时，完整显示 improvement 和 weakness
+    function tooltipFormatter(params) {
+      // 柱状图：params 是数组（trigger=axis），雷达图：params 是单个对象（trigger=item）
+      if (Array.isArray(params)) {
+        // 多系列时只需取第一项对应的能力
+        const first = params[0];
+        const idx = first.dataIndex;
+        const item = abilities[idx];
+        if (!item) return '';
+        return buildTooltip(item);
+      }
+
+      // 雷达图
+      const idx = params.dataIndex;
+      const item = abilities[idx];
+      if (!item) return '';
+      return buildTooltip(item);
+    }
+
+    // 生成 Tooltip 内容：妥善换行与样式
+    function buildTooltip(item) {
+      const safe = (text) => {
+        const t = String(text || '').trim() || '暂无';
+        return t.replace(/\n/g, '<br/>');
+      };
+
+      return `
+        <div style="min-width:220px; max-width:380px;">
+          <div style="font-weight:700; margin-bottom:6px; display:flex; align-items:center; gap:8px;">
+            <span style="display:inline-block; width:10px; height:10px; border-radius:3px; background:${item.color};"></span>
+            ${escapeHtml(item.name)}
+            <span style="margin-left:auto; font-weight:800;">${item.score}</span>
+          </div>
+          <div style="color:#cbd5e1; font-size:12px; margin-bottom:8px;">分值范围 0-${MAX_SCORE}，越高越好</div>
+
+          <div style="margin-top:4px; padding-top:8px; border-top:1px dashed #334155;">
+            <div style="color:#93c5fd; font-size:12px; margin-bottom:4px;">目前可改进的地方</div>
+            <div style="line-height:1.5;">${safe(item.improvement)}</div>
+          </div>
+
+          <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #334155;">
+            <div style="color:#fca5a5; font-size:12px; margin-bottom:4px;">做得不好的地方</div>
+            <div style="line-height:1.5;">${safe(item.weakness)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    // ============ Tab 切换 ============
+    function switchTab(type) {
+      currentChartType = type;
+      tabBar.classList.toggle('active', type === 'bar');
+      tabRadar.classList.toggle('active', type === 'radar');
+      tabBar.setAttribute('aria-selected', type === 'bar');
+      tabRadar.setAttribute('aria-selected', type === 'radar');
+      renderChart();
+    }
+
+    // ============ 工具函数 ============
+    function randomColor() {
+      const colors = ['#22c55e', '#60a5fa', '#f59e0b', '#ef4444', '#a78bfa', '#14b8a6', '#f472b6', '#fb923c'];
+      return colors[Math.floor(Math.random() * colors.length)];
+    }
+
+    // ============ 初始化 ============
+    function init() {
+      load();
+      renderList();
+      renderChart();
+      bindEvents();
+    }
+
+    // 启动
+    init();
+  </script>
+</body>
+</html>
+
